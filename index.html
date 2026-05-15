@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Celestial AI</title>
+
+<style>
+body{
+  margin:0;
+  font-family:sans-serif;
+  background:#020617;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+}
+
+.header{
+  padding:15px;
+  text-align:center;
+  border-bottom:1px solid #334155;
+}
+
+.chat{
+  flex:1;
+  overflow-y:auto;
+  padding:15px;
+}
+
+.msg{
+  margin:8px 0;
+  padding:10px;
+  border-radius:10px;
+  max-width:85%;
+}
+
+.ai{background:#1e293b;}
+.user{background:#4f46e5;margin-left:auto;}
+
+.inputBox{
+  display:flex;
+  padding:10px;
+  gap:8px;
+}
+
+input{
+  flex:1;
+  padding:10px;
+  background:#0f172a;
+  border:1px solid #334155;
+  color:white;
+}
+
+button{
+  padding:10px;
+  background:#6366f1;
+  border:none;
+  color:white;
+}
+
+/* LOADER */
+.loader{
+  margin-top:10px;
+  height:6px;
+  background:#1e293b;
+  border-radius:10px;
+  overflow:hidden;
+}
+.loader-bar{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#6366f1,#22c55e);
+  animation:load 2s linear forwards;
+}
+@keyframes load{
+  to{width:100%;}
+}
+
+/* ACCORDION */
+.cards{
+  margin-top:10px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.card{
+  background:#1e293b;
+  border:1px solid #334155;
+  border-radius:12px;
+  overflow:hidden;
+  transition:0.3s;
+}
+
+/* HEADER */
+.card-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px;
+  cursor:pointer;
+}
+
+/* LEFT SIDE */
+.left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+.icon{
+  font-size:18px;
+}
+
+.title{
+  font-weight:bold;
+}
+
+/* ARROW */
+.arrow{
+  transition:0.3s;
+}
+
+/* CONTENT */
+.card-content{
+  max-height:0;
+  overflow:hidden;
+  padding:0 12px;
+  font-size:14px;
+  line-height:1.5;
+  opacity:0;
+  transition:all 0.4s ease;
+}
+
+/* ACTIVE */
+.card.active .card-content{
+  max-height:500px;
+  padding:12px;
+  opacity:1;
+}
+
+.card.active .arrow{
+  transform:rotate(180deg);
+}
+
+/* GLOW */
+.card.active{
+  box-shadow:0 0 15px #6366f1, 0 0 30px #6366f1;
+  border-color:#6366f1;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">✨ CELESTIAL AI ✨</div>
+<div class="chat" id="chat"></div>
+
+<div class="inputBox">
+  <input id="input" placeholder="Type..." />
+  <button onclick="send()">Send</button>
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+
+const API_KEY = "AIzaSyAWYdSG2dZzpKBZpLZr5cBCCl0p7zDGjMw";
+
+const MODELS = [
+  "gemini-2.5-flash",
+  "gemini-1.5-flash-latest"
+];
+
+let step = 0;
+let userName = "";
+let userDob = "";
+
+// ---------- UI ----------
+function addMessage(text, type){
+  const div = document.createElement("div");
+  div.className = "msg " + type;
+  div.innerText = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// ---------- NUMEROLOGY ----------
+function reduce(num){
+  while(num > 9 && num !== 11 && num !== 22 && num !== 33){
+    num = num.toString().split("").reduce((a,b)=>a+Number(b),0);
+  }
+  return num;
+}
+
+function letterValue(c){
+  const map = "abcdefghijklmnopqrstuvwxyz";
+  return (map.indexOf(c.toLowerCase()) % 9) + 1 || 0;
+}
+
+function lifePath(dob){
+  const d = new Date(dob);
+  return reduce(reduce(d.getDate()) + reduce(d.getMonth()+1) + reduce(d.getFullYear()));
+}
+
+function expression(name){
+  return reduce([...name].reduce((a,c)=>/[a-z]/i.test(c)?a+letterValue(c):a,0));
+}
+
+function soulUrge(name){
+  return reduce([...name].reduce((a,c)=>"aeiou".includes(c.toLowerCase())?a+letterValue(c):a,0));
+}
+
+function personality(name){
+  return reduce([...name].reduce((a,c)=>/[a-z]/i.test(c)&&!"aeiou".includes(c.toLowerCase())?a+letterValue(c):a,0));
+}
+
+function attitude(dob){
+  const d = new Date(dob);
+  return reduce(reduce(d.getDate()) + reduce(d.getMonth()+1));
+}
+
+function dayNumber(dob){
+  return reduce(new Date(dob).getDate());
+}
+
+// ---------- AI ----------
+async function askAI(prompt){
+  try{
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,{
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ contents:[{ parts:[{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response";
+  }catch{
+    return "AI error";
+  }
+}
+
+// ---------- ICON MAP ----------
+const icons = {
+  "Life Path":"🌟",
+  "Expression":"🧠",
+  "Soul Urge":"❤️",
+  "Personality":"😎",
+  "Attitude":"⚡",
+  "Day Number":"📅"
+};
+
+// ---------- ACCORDION CARD ----------
+function createCard(title, value, explanation){
+
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const header = document.createElement("div");
+  header.className = "card-header";
+
+  const left = document.createElement("div");
+  left.className = "left";
+
+  const icon = document.createElement("div");
+  icon.className = "icon";
+  icon.innerText = icons[title];
+
+  const titleText = document.createElement("div");
+  titleText.className = "title";
+  titleText.innerText = `${title}: ${value}`;
+
+  const arrow = document.createElement("div");
+  arrow.className = "arrow";
+  arrow.innerText = "⌄";
+
+  left.appendChild(icon);
+  left.appendChild(titleText);
+
+  header.appendChild(left);
+  header.appendChild(arrow);
+
+  const content = document.createElement("div");
+  content.className = "card-content";
+  content.innerText = explanation;
+
+  card.appendChild(header);
+  card.appendChild(content);
+
+  // ACCORDION LOGIC
+  header.onclick = ()=>{
+    document.querySelectorAll(".card").forEach(c=>{
+      if(c !== card) c.classList.remove("active");
+    });
+    card.classList.toggle("active");
+  };
+
+  return card;
+}
+
+// ---------- LOADER ----------
+function showLoader(){
+  const loader = document.createElement("div");
+  loader.className = "loader";
+  loader.innerHTML = `<div class="loader-bar"></div>`;
+  chat.appendChild(loader);
+  return loader;
+}
+
+// ---------- SHOW CARDS ----------
+async function showCards(data){
+
+  const loader = showLoader();
+
+  const keys = [
+    {name:"Life Path", key:"lifePath"},
+    {name:"Expression", key:"expression"},
+    {name:"Soul Urge", key:"soulUrge"},
+    {name:"Personality", key:"personality"},
+    {name:"Attitude", key:"attitude"},
+    {name:"Day Number", key:"dayNumber"}
+  ];
+
+  const promises = keys.map(k=>{
+    return askAI(`Explain ${k.name} number ${data[k.key]} for ${userName}. Include meaning, strengths, weaknesses and advice.`);
+  });
+
+  const results = await Promise.all(promises);
+
+  loader.remove();
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "cards";
+  chat.appendChild(wrapper);
+
+  keys.forEach((k,i)=>{
+    wrapper.appendChild(createCard(k.name, data[k.key], results[i]));
+  });
+
+  wrapper.firstChild.classList.add("active");
+}
+
+// ---------- MAIN ----------
+async function send(){
+  const text = input.value.trim();
+  if(!text) return;
+
+  addMessage(text,"user");
+  input.value="";
+
+  if(step===0){
+    userName = text;
+    addMessage("Nice to meet you " + userName,"ai");
+    addMessage("Enter your DOB (YYYY-MM-DD)","ai");
+    step=1;
+    return;
+  }
+
+  if(step===1){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(text)){
+      addMessage("Use YYYY-MM-DD","ai");
+      return;
+    }
+
+    userDob = text;
+
+    addMessage("🔮 Generating your cosmic insight...","ai");
+
+    const data = {
+      lifePath: lifePath(userDob),
+      expression: expression(userName),
+      soulUrge: soulUrge(userName),
+      personality: personality(userName),
+      attitude: attitude(userDob),
+      dayNumber: dayNumber(userDob)
+    };
+
+    await showCards(data);
+
+    step=2;
+    return;
+  }
+
+  const res = await askAI(text);
+  addMessage(res,"ai");
+}
+
+// ENTER
+input.addEventListener("keydown",e=>{
+  if(e.key==="Enter") send();
+});
+
+// INIT
+addMessage("🌌 Welcome to Celestial AI","");
+addMessage("Tell me your name to begin","ai");
+</script>
+
+</body>
+</html>
